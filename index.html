@@ -1,0 +1,1597 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MacroLens — Food Macro Finder</title>
+  <meta name="description" content="MacroLens helps you estimate calories and macros from a food photo and track what you eat." />
+  <meta name="theme-color" content="#6366f1">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="MacroLens">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" sizes="192x192" href="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTkyIiBoZWlnaHQ9IjE5MiIgdmlld0JveD0iMCAwIDE5MiAxOTIiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxjaXJjbGUgY3g9Ijk2IiBjeT0iOTYiIHI9Ijk2IiBmaWxsPSIjNzM5NUZGIi8+CjxwYXRoIGQ9Ik0xMjAgNjBDMTIwIDUyLjQ0OCA4MC4zNjUgMjEuMjIyIDUxLjk2OSAyMS4yMjFDMTMuNTM1IDIxLjIyMSAzIDEzLjUzNSAzIDUxLjk2OUMzIDgwLjM2NSAzMy40NDggMTIwIDYxIDkwQzYxIDYwIDkwIDYwIDEyMCA2MFoiIGZpbGw9IiNGRkYiLz4KPHN2Zy8+">
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style>
+    :root { color-scheme: light; }
+    .glass { backdrop-filter: blur(10px); background: color-mix(in oklab, white 70%, transparent); }
+    .shadow-soft { box-shadow: 0 18px 50px rgba(15, 23, 42, 0.10); }
+    .focus-ring:focus { outline: none; box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.25); }
+    .mono { font-variant-numeric: tabular-nums; }
+    @media (prefers-reduced-motion: reduce) {
+      .anim-spin { animation: none !important; }
+      .anim-pulse { animation: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-slate-50 via-indigo-50 to-emerald-50 text-slate-800">
+  <div class="max-w-6xl mx-auto px-4 py-6">
+    <header class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <div>
+        <div class="inline-flex items-center gap-2 rounded-full bg-white/70 px-3 py-1 text-xs text-slate-600 shadow-sm">
+          <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
+          <span>PWA • Installable • Works offline</span>
+        </div>
+        <h1 class="mt-3 text-3xl md:text-4xl font-semibold tracking-tight">MacroLens</h1>
+        <p class="mt-1 text-slate-600">Take a food photo → estimate macros → log meals & hit your goals.</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnInstallApp" class="focus-ring rounded-xl bg-emerald-600 text-white px-4 py-2 text-sm font-medium shadow-soft hover:bg-emerald-700 active:bg-emerald-800 hidden" title="Add to home screen">📱 Install</button>
+        <button id="btnOpenGoals" class="focus-ring rounded-xl bg-indigo-600 text-white px-4 py-2 text-sm font-medium shadow-soft hover:bg-indigo-700 active:bg-indigo-800">Edit goals</button>
+        <button id="btnExport" class="focus-ring rounded-xl bg-white px-4 py-2 text-sm font-medium shadow-sm hover:bg-slate-50 active:bg-slate-100">Export CSV</button>
+        <button id="btnClearAll" class="focus-ring rounded-xl bg-white px-4 py-2 text-sm font-medium shadow-sm hover:bg-slate-50 active:bg-slate-100 text-rose-700">Clear data</button>
+      </div>
+    </header>
+
+    <nav class="mt-6">
+      <div class="inline-flex rounded-2xl bg-white/70 p-1 shadow-sm">
+        <button data-view="scan" class="tab-btn focus-ring rounded-xl px-4 py-2 text-sm font-medium bg-white shadow-sm">Scan</button>
+        <button data-view="search" class="tab-btn focus-ring rounded-xl px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-800">Search</button>
+        <button data-view="diary" class="tab-btn focus-ring rounded-xl px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-800">Diary</button>
+      </div>
+    </nav>
+
+    <main class="mt-6 grid grid-cols-1 gap-6">
+      <!-- SCAN VIEW -->
+      <section id="view-scan" class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+        <div class="lg:col-span-3">
+          <div class="glass shadow-soft rounded-3xl p-5">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h2 class="text-lg font-semibold">Snap a food photo</h2>
+                <p class="mt-1 text-sm text-slate-600">Use your camera or upload an image. The app will try to guess the food and show nutrition facts.</p>
+              </div>
+              <div class="text-xs text-slate-500">Tip: clear, close-up photos work best.</div>
+            </div>
+
+            <div class="mt-4 flex flex-col sm:flex-row gap-3">
+              <input id="fileInput" type="file" accept="image/*" capture="environment" class="hidden" />
+              <button id="btnPickImage" class="focus-ring rounded-2xl bg-white px-4 py-3 text-sm font-medium shadow-sm hover:bg-slate-50 active:bg-slate-100 flex items-center justify-center gap-2">
+                <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-indigo-50 text-indigo-700">📷</span>
+                Take / upload photo
+              </button>
+              <button id="btnAnalyze" disabled class="focus-ring rounded-2xl bg-indigo-600/40 text-white px-4 py-3 text-sm font-medium shadow-soft flex items-center justify-center gap-2 disabled:cursor-not-allowed">
+                <span id="analyzeSpinner" class="hidden anim-spin inline-block h-4 w-4 rounded-full border-2 border-white/40 border-t-white"></span>
+                Analyze photo
+              </button>
+              <button id="btnClearImage" class="focus-ring rounded-2xl bg-white px-4 py-3 text-sm font-medium shadow-sm hover:bg-slate-50 active:bg-slate-100">Clear</button>
+            </div>
+
+            <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <div class="rounded-2xl bg-white p-3 shadow-sm">
+                  <div class="flex items-center justify-between">
+                    <div class="text-sm font-medium">Preview</div>
+                    <div id="imgMeta" class="text-xs text-slate-500">No image loaded</div>
+                  </div>
+                  <div class="mt-3 aspect-video rounded-xl bg-slate-100 overflow-hidden flex items-center justify-center">
+                    <img id="previewImg" alt="Selected food preview" class="hidden h-full w-full object-cover" />
+                    <div id="previewPlaceholder" class="text-center px-6">
+                      <div class="text-3xl">🍽️</div>
+                      <div class="mt-1 text-sm text-slate-600">Choose an image to begin</div>
+                      <div class="mt-2 text-xs text-slate-500">Everything runs in the browser; results are estimates.</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="mt-4 rounded-2xl bg-white p-4 shadow-sm">
+                  <div class="flex items-center justify-between gap-2">
+                    <div>
+                      <div class="text-sm font-semibold">Detection</div>
+                      <div id="scanStatus" class="mt-1 text-xs text-slate-600">Waiting for a photo…</div>
+                    </div>
+                    <button id="btnUseManual" class="focus-ring rounded-xl bg-slate-900 text-white px-3 py-2 text-xs font-medium hover:bg-slate-800 active:bg-black">Manual select</button>
+                  </div>
+
+                  <div id="predictionsWrap" class="mt-3 hidden">
+                    <div class="text-xs text-slate-500">Top guesses</div>
+                    <ul id="predictionsList" class="mt-2 space-y-2"></ul>
+                  </div>
+
+                  <div id="manualPicker" class="mt-4 hidden">
+                    <label class="block text-xs font-medium text-slate-700">If the guess is wrong, pick your food:</label>
+                    <div class="mt-2 flex gap-2">
+                      <select id="scanFoodSelect" class="focus-ring w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"></select>
+                      <button id="btnApplyScanFood" class="focus-ring rounded-xl bg-indigo-600 text-white px-3 py-2 text-sm font-medium hover:bg-indigo-700 active:bg-indigo-800">Apply</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div id="scanNutritionCard" class="rounded-2xl bg-white p-4 shadow-sm">
+                  <div class="flex items-start justify-between gap-3">
+                    <div>
+                      <div class="text-sm font-semibold">Nutrition facts</div>
+                      <div id="scanFoodName" class="mt-1 text-xs text-slate-600">No food selected</div>
+                    </div>
+                    <div id="scanConfidence" class="text-xs text-slate-500"></div>
+                  </div>
+
+                  <div class="mt-4 grid grid-cols-2 gap-3">
+                    <div class="rounded-xl bg-slate-50 p-3">
+                      <div class="text-xs text-slate-500">Serving size</div>
+                      <div class="mt-1 flex items-center gap-2">
+                        <input id="scanGrams" type="number" min="1" value="100" class="focus-ring w-24 rounded-lg border border-slate-200 bg-white px-2 py-1 text-sm mono" />
+                        <span class="text-sm text-slate-700">g</span>
+                      </div>
+                      <div id="scanPortions" class="mt-2 flex flex-wrap gap-2"></div>
+                    </div>
+
+                    <div class="rounded-xl bg-slate-50 p-3">
+                      <div class="text-xs text-slate-500">Calories</div>
+                      <div id="scanCalories" class="mt-1 text-2xl font-semibold mono">—</div>
+                      <div id="scanCalNote" class="mt-1 text-xs text-slate-500">kcal (estimated)</div>
+                    </div>
+                  </div>
+
+                  <div class="mt-4 space-y-3">
+                    <div>
+                      <div class="flex items-center justify-between text-sm">
+                        <span>Protein</span>
+                        <span id="scanProtein" class="mono font-medium">— g</span>
+                      </div>
+                      <div class="mt-2 h-2 rounded-full bg-slate-100 overflow-hidden">
+                        <div id="barProtein" class="h-full w-0 bg-emerald-500"></div>
+                      </div>
+                    </div>
+                    <div>
+                      <div class="flex items-center justify-between text-sm">
+                        <span>Carbs</span>
+                        <span id="scanCarbs" class="mono font-medium">— g</span>
+                      </div>
+                      <div class="mt-2 h-2 rounded-full bg-slate-100 overflow-hidden">
+                        <div id="barCarbs" class="h-full w-0 bg-indigo-500"></div>
+                      </div>
+                    </div>
+                    <div>
+                      <div class="flex items-center justify-between text-sm">
+                        <span>Fat</span>
+                        <span id="scanFat" class="mono font-medium">— g</span>
+                      </div>
+                      <div class="mt-2 h-2 rounded-full bg-slate-100 overflow-hidden">
+                        <div id="barFat" class="h-full w-0 bg-amber-500"></div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="mt-4 grid grid-cols-2 gap-3">
+                    <div class="rounded-xl border border-slate-200 p-3">
+                      <div class="text-xs text-slate-500">Fiber</div>
+                      <div id="scanFiber" class="mt-1 text-sm font-semibold mono">— g</div>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 p-3">
+                      <div class="text-xs text-slate-500">Sugar</div>
+                      <div id="scanSugar" class="mt-1 text-sm font-semibold mono">— g</div>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 p-3">
+                      <div class="text-xs text-slate-500">Sodium</div>
+                      <div id="scanSodium" class="mt-1 text-sm font-semibold mono">— mg</div>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 p-3">
+                      <div class="text-xs text-slate-500">Sat. fat</div>
+                      <div id="scanSatFat" class="mt-1 text-sm font-semibold mono">— g</div>
+                    </div>
+                  </div>
+
+                  <div class="mt-4">
+                    <div class="flex items-start justify-between gap-3">
+                      <div>
+                        <div class="text-xs text-slate-500">Notes</div>
+                        <div id="scanInsights" class="mt-1 text-sm text-slate-700">Pick a food to see insights.</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="mt-4 flex flex-col sm:flex-row gap-3">
+                    <button id="btnAddFromScan" disabled class="focus-ring rounded-2xl bg-emerald-600/40 text-white px-4 py-3 text-sm font-medium shadow-soft disabled:cursor-not-allowed">Add to diary</button>
+                    <input id="scanNote" placeholder="Optional note (e.g., lunch, post-workout)" class="focus-ring w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm" />
+                  </div>
+
+                  <div class="mt-3 text-xs text-slate-500">
+                    Disclaimer: image detection + nutrition values are estimates and may be inaccurate. For medical use, consult a professional.
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="lg:col-span-2">
+          <div class="glass shadow-soft rounded-3xl p-5">
+            <h3 class="text-lg font-semibold">Today’s snapshot</h3>
+            <p class="mt-1 text-sm text-slate-600">Your daily totals update when you add foods.</p>
+
+            <div class="mt-4 grid grid-cols-2 gap-3">
+              <div class="rounded-2xl bg-white p-4 shadow-sm">
+                <div class="text-xs text-slate-500">Calories</div>
+                <div id="todayKcal" class="mt-1 text-xl font-semibold mono">0</div>
+                <div class="mt-2 h-2 rounded-full bg-slate-100 overflow-hidden">
+                  <div id="progKcal" class="h-full w-0 bg-indigo-600"></div>
+                </div>
+                <div id="todayKcalGoal" class="mt-2 text-xs text-slate-500">Goal: —</div>
+              </div>
+              <div class="rounded-2xl bg-white p-4 shadow-sm">
+                <div class="text-xs text-slate-500">Protein</div>
+                <div id="todayProtein" class="mt-1 text-xl font-semibold mono">0 g</div>
+                <div class="mt-2 h-2 rounded-full bg-slate-100 overflow-hidden">
+                  <div id="progProtein" class="h-full w-0 bg-emerald-600"></div>
+                </div>
+                <div id="todayProteinGoal" class="mt-2 text-xs text-slate-500">Goal: —</div>
+              </div>
+              <div class="rounded-2xl bg-white p-4 shadow-sm">
+                <div class="text-xs text-slate-500">Carbs</div>
+                <div id="todayCarbs" class="mt-1 text-xl font-semibold mono">0 g</div>
+                <div class="mt-2 h-2 rounded-full bg-slate-100 overflow-hidden">
+                  <div id="progCarbs" class="h-full w-0 bg-indigo-500"></div>
+                </div>
+                <div id="todayCarbsGoal" class="mt-2 text-xs text-slate-500">Goal: —</div>
+              </div>
+              <div class="rounded-2xl bg-white p-4 shadow-sm">
+                <div class="text-xs text-slate-500">Fat</div>
+                <div id="todayFat" class="mt-1 text-xl font-semibold mono">0 g</div>
+                <div class="mt-2 h-2 rounded-full bg-slate-100 overflow-hidden">
+                  <div id="progFat" class="h-full w-0 bg-amber-500"></div>
+                </div>
+                <div id="todayFatGoal" class="mt-2 text-xs text-slate-500">Goal: —</div>
+              </div>
+            </div>
+
+            <div class="mt-4 rounded-2xl bg-white p-4 shadow-sm">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-sm font-semibold">Quick add</div>
+                  <div class="text-xs text-slate-500">No photo? Tap a common food.</div>
+                </div>
+              </div>
+              <div id="quickAddGrid" class="mt-3 grid grid-cols-2 gap-2"></div>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- SEARCH VIEW -->
+      <section id="view-search" class="hidden">
+        <div class="glass shadow-soft rounded-3xl p-5">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-semibold">Search foods</h2>
+              <p class="mt-1 text-sm text-slate-600">Find a food in the built-in database and log a serving.</p>
+            </div>
+            <div class="text-xs text-slate-500">Built-in reference list (est.).</div>
+          </div>
+
+          <div class="mt-4 grid grid-cols-1 lg:grid-cols-5 gap-6">
+            <div class="lg:col-span-2">
+              <label class="block text-xs font-medium text-slate-700">Search</label>
+              <input id="searchInput" placeholder="Try: banana, chicken breast, pizza…" class="focus-ring mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm" />
+              <div class="mt-2 text-xs text-slate-500">Tip: choose a result to view nutrition facts and add it to your diary.</div>
+
+              <div class="mt-4 rounded-2xl bg-white p-3 shadow-sm">
+                <div class="text-xs text-slate-500">Results</div>
+                <ul id="searchResults" class="mt-2 max-h-72 overflow-auto pr-1"></ul>
+              </div>
+            </div>
+
+            <div class="lg:col-span-3">
+              <div class="rounded-2xl bg-white p-4 shadow-sm">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <div class="text-sm font-semibold">Selected food</div>
+                    <div id="searchFoodName" class="mt-1 text-xs text-slate-600">None selected</div>
+                  </div>
+                </div>
+
+                <div class="mt-4 grid grid-cols-2 gap-3">
+                  <div class="rounded-xl bg-slate-50 p-3">
+                    <div class="text-xs text-slate-500">Serving size</div>
+                    <div class="mt-1 flex items-center gap-2">
+                      <input id="searchGrams" type="number" min="1" value="100" class="focus-ring w-24 rounded-lg border border-slate-200 bg-white px-2 py-1 text-sm mono" />
+                      <span class="text-sm text-slate-700">g</span>
+                    </div>
+                    <div id="searchPortions" class="mt-2 flex flex-wrap gap-2"></div>
+                  </div>
+
+                  <div class="rounded-xl bg-slate-50 p-3">
+                    <div class="text-xs text-slate-500">Calories</div>
+                    <div id="searchCalories" class="mt-1 text-2xl font-semibold mono">—</div>
+                    <div class="mt-1 text-xs text-slate-500">kcal (estimated)</div>
+                  </div>
+                </div>
+
+                <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div class="rounded-xl border border-slate-200 p-3">
+                    <div class="text-xs text-slate-500">Protein</div>
+                    <div id="searchProtein" class="mt-1 text-sm font-semibold mono">— g</div>
+                  </div>
+                  <div class="rounded-xl border border-slate-200 p-3">
+                    <div class="text-xs text-slate-500">Carbs</div>
+                    <div id="searchCarbs" class="mt-1 text-sm font-semibold mono">— g</div>
+                  </div>
+                  <div class="rounded-xl border border-slate-200 p-3">
+                    <div class="text-xs text-slate-500">Fat</div>
+                    <div id="searchFat" class="mt-1 text-sm font-semibold mono">— g</div>
+                  </div>
+                </div>
+
+                <div class="mt-4 grid grid-cols-2 gap-3">
+                  <div class="rounded-xl border border-slate-200 p-3">
+                    <div class="text-xs text-slate-500">Fiber</div>
+                    <div id="searchFiber" class="mt-1 text-sm font-semibold mono">— g</div>
+                  </div>
+                  <div class="rounded-xl border border-slate-200 p-3">
+                    <div class="text-xs text-slate-500">Sugar</div>
+                    <div id="searchSugar" class="mt-1 text-sm font-semibold mono">— g</div>
+                  </div>
+                  <div class="rounded-xl border border-slate-200 p-3">
+                    <div class="text-xs text-slate-500">Sodium</div>
+                    <div id="searchSodium" class="mt-1 text-sm font-semibold mono">— mg</div>
+                  </div>
+                  <div class="rounded-xl border border-slate-200 p-3">
+                    <div class="text-xs text-slate-500">Sat. fat</div>
+                    <div id="searchSatFat" class="mt-1 text-sm font-semibold mono">— g</div>
+                  </div>
+                </div>
+
+                <div class="mt-4 flex flex-col sm:flex-row gap-3">
+                  <button id="btnAddFromSearch" disabled class="focus-ring rounded-2xl bg-emerald-600/40 text-white px-4 py-3 text-sm font-medium shadow-soft disabled:cursor-not-allowed">Add to diary</button>
+                  <input id="searchNote" placeholder="Optional note" class="focus-ring w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- DIARY VIEW -->
+      <section id="view-diary" class="hidden">
+        <div class="glass shadow-soft rounded-3xl p-5">
+          <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
+            <div>
+              <h2 class="text-lg font-semibold">Food diary</h2>
+              <p class="mt-1 text-sm text-slate-600">Track your day. Totals are calculated from what you log.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <label class="text-xs font-medium text-slate-700" for="diaryDate">Date</label>
+              <input id="diaryDate" type="date" class="focus-ring rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" />
+            </div>
+          </div>
+
+          <div class="mt-5 grid grid-cols-1 lg:grid-cols-5 gap-6">
+            <div class="lg:col-span-2">
+              <div class="rounded-2xl bg-white p-4 shadow-sm">
+                <div class="text-sm font-semibold">Daily totals</div>
+                <div class="mt-3 grid grid-cols-2 gap-3">
+                  <div class="rounded-xl bg-slate-50 p-3">
+                    <div class="text-xs text-slate-500">Calories</div>
+                    <div id="diaryKcal" class="mt-1 text-xl font-semibold mono">0</div>
+                    <div class="mt-2 h-2 rounded-full bg-slate-100 overflow-hidden"><div id="diaryProgKcal" class="h-full w-0 bg-indigo-600"></div></div>
+                    <div id="diaryGoalKcal" class="mt-2 text-xs text-slate-500">Goal: —</div>
+                  </div>
+                  <div class="rounded-xl bg-slate-50 p-3">
+                    <div class="text-xs text-slate-500">Protein</div>
+                    <div id="diaryProtein" class="mt-1 text-xl font-semibold mono">0 g</div>
+                    <div class="mt-2 h-2 rounded-full bg-slate-100 overflow-hidden"><div id="diaryProgProtein" class="h-full w-0 bg-emerald-600"></div></div>
+                    <div id="diaryGoalProtein" class="mt-2 text-xs text-slate-500">Goal: —</div>
+                  </div>
+                  <div class="rounded-xl bg-slate-50 p-3">
+                    <div class="text-xs text-slate-500">Carbs</div>
+                    <div id="diaryCarbs" class="mt-1 text-xl font-semibold mono">0 g</div>
+                    <div class="mt-2 h-2 rounded-full bg-slate-100 overflow-hidden"><div id="diaryProgCarbs" class="h-full w-0 bg-indigo-500"></div></div>
+                    <div id="diaryGoalCarbs" class="mt-2 text-xs text-slate-500">Goal: —</div>
+                  </div>
+                  <div class="rounded-xl bg-slate-50 p-3">
+                    <div class="text-xs text-slate-500">Fat</div>
+                    <div id="diaryFat" class="mt-1 text-xl font-semibold mono">0 g</div>
+                    <div class="mt-2 h-2 rounded-full bg-slate-100 overflow-hidden"><div id="diaryProgFat" class="h-full w-0 bg-amber-500"></div></div>
+                    <div id="diaryGoalFat" class="mt-2 text-xs text-slate-500">Goal: —</div>
+                  </div>
+                </div>
+
+                <div class="mt-4 rounded-2xl border border-slate-200 p-3">
+                  <div class="text-xs text-slate-500">Other</div>
+                  <div class="mt-2 grid grid-cols-2 gap-2 text-sm">
+                    <div class="flex items-center justify-between"><span class="text-slate-600">Fiber</span><span id="diaryFiber" class="mono font-medium">0 g</span></div>
+                    <div class="flex items-center justify-between"><span class="text-slate-600">Sugar</span><span id="diarySugar" class="mono font-medium">0 g</span></div>
+                    <div class="flex items-center justify-between"><span class="text-slate-600">Sodium</span><span id="diarySodium" class="mono font-medium">0 mg</span></div>
+                    <div class="flex items-center justify-between"><span class="text-slate-600">Sat. fat</span><span id="diarySatFat" class="mono font-medium">0 g</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-3">
+              <div class="rounded-2xl bg-white p-4 shadow-sm">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <div class="text-sm font-semibold">Entries</div>
+                    <div id="entriesMeta" class="mt-1 text-xs text-slate-500">0 items</div>
+                  </div>
+                </div>
+
+                <div class="mt-4 overflow-auto">
+                  <table class="w-full text-sm">
+                    <thead class="text-left text-xs text-slate-500">
+                      <tr>
+                        <th class="py-2 pr-3">Food</th>
+                        <th class="py-2 pr-3">Serving</th>
+                        <th class="py-2 pr-3">kcal</th>
+                        <th class="py-2 pr-3">P</th>
+                        <th class="py-2 pr-3">C</th>
+                        <th class="py-2 pr-3">F</th>
+                        <th class="py-2 pr-0"></th>
+                      </tr>
+                    </thead>
+                    <tbody id="entriesTbody" class="align-top"></tbody>
+                  </table>
+                </div>
+
+                <div class="mt-4 text-xs text-slate-500">
+                  Tip: use Scan/Search tabs to add foods. Data is stored locally in your browser.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="mt-8 text-xs text-slate-500">
+      <div class="rounded-2xl bg-white/60 p-4">
+        <div class="font-medium text-slate-700">How it works</div>
+        <ul class="mt-2 list-disc pl-5 space-y-1">
+          <li><span class="font-medium">Scan:</span> runs a general on-device image classifier (MobileNet). It guesses a label, then we map it to the closest food in the built-in database.</li>
+          <li><span class="font-medium">Nutrition:</span> uses approximate reference values per 100g and standard servings. Always verify packaged labels for accuracy.</li>
+          <li><span class="font-medium">Tracking:</span> diary and goals are saved in <span class="font-mono">localStorage</span> on this device.</li>
+        </ul>
+      </div>
+    </footer>
+  </div>
+
+  <!-- GOALS MODAL -->
+  <dialog id="goalsDialog" class="rounded-3xl p-0 w-[min(680px,92vw)] shadow-soft">
+    <form method="dialog" class="bg-white rounded-3xl overflow-hidden">
+      <div class="p-5 border-b border-slate-100">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <div class="text-lg font-semibold">Daily goals</div>
+            <div class="mt-1 text-sm text-slate-600">Set targets to see progress bars (optional).</div>
+          </div>
+          <button class="focus-ring rounded-xl px-3 py-2 text-sm bg-slate-900 text-white hover:bg-slate-800">Close</button>
+        </div>
+      </div>
+
+      <div class="p-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-slate-700" for="goalKcal">Calories (kcal)</label>
+            <input id="goalKcal" type="number" min="0" class="focus-ring mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm mono" placeholder="e.g., 2200" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700" for="goalProtein">Protein (g)</label>
+            <input id="goalProtein" type="number" min="0" class="focus-ring mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm mono" placeholder="e.g., 140" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700" for="goalCarbs">Carbs (g)</label>
+            <input id="goalCarbs" type="number" min="0" class="focus-ring mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm mono" placeholder="e.g., 250" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700" for="goalFat">Fat (g)</label>
+            <input id="goalFat" type="number" min="0" class="focus-ring mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm mono" placeholder="e.g., 70" />
+          </div>
+        </div>
+
+        <div class="mt-5 flex flex-col sm:flex-row gap-3">
+          <button id="btnSaveGoals" value="default" class="focus-ring rounded-2xl bg-indigo-600 text-white px-4 py-3 text-sm font-medium shadow-soft hover:bg-indigo-700 active:bg-indigo-800">Save goals</button>
+          <button id="btnResetGoals" value="default" class="focus-ring rounded-2xl bg-white px-4 py-3 text-sm font-medium border border-slate-200 hover:bg-slate-50 active:bg-slate-100">Reset goals</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 hidden">
+    <div id="toastInner" class="rounded-2xl bg-slate-900 text-white px-4 py-3 text-sm shadow-soft"></div>
+  </div>
+
+  <script>
+    // ---------------------------
+    // Built-in food database (approx values per 100g)
+    // ---------------------------
+    const FOOD_DB = [
+      {
+        id: "apple",
+        name: "Apple (raw)",
+        tags: ["vegan", "vegetarian", "gluten-free"],
+        synonyms: ["apple", "granny smith", "red delicious"],
+        portions: [{ label: "100 g", grams: 100 }, { label: "1 medium (182 g)", grams: 182 }],
+        per100g: { kcal: 52, protein: 0.3, carbs: 13.8, fat: 0.2, fiber: 2.4, sugar: 10.4, sodium: 1, sat_fat: 0.0 }
+      },
+      {
+        id: "banana",
+        name: "Banana (raw)",
+        tags: ["vegan", "vegetarian", "gluten-free"],
+        synonyms: ["banana"],
+        portions: [{ label: "100 g", grams: 100 }, { label: "1 medium (118 g)", grams: 118 }],
+        per100g: { kcal: 89, protein: 1.1, carbs: 22.8, fat: 0.3, fiber: 2.6, sugar: 12.2, sodium: 1, sat_fat: 0.1 }
+      },
+      {
+        id: "orange",
+        name: "Orange (raw)",
+        tags: ["vegan", "vegetarian", "gluten-free"],
+        synonyms: ["orange"],
+        portions: [{ label: "100 g", grams: 100 }, { label: "1 medium (131 g)", grams: 131 }],
+        per100g: { kcal: 47, protein: 0.9, carbs: 11.8, fat: 0.1, fiber: 2.4, sugar: 9.4, sodium: 0, sat_fat: 0.0 }
+      },
+      {
+        id: "avocado",
+        name: "Avocado (raw)",
+        tags: ["vegan", "vegetarian", "gluten-free"],
+        synonyms: ["avocado", "alligator pear", "guacamole"],
+        portions: [{ label: "100 g", grams: 100 }, { label: "1/2 avocado (75 g)", grams: 75 }],
+        per100g: { kcal: 160, protein: 2.0, carbs: 8.5, fat: 14.7, fiber: 6.7, sugar: 0.7, sodium: 7, sat_fat: 2.1 }
+      },
+      {
+        id: "broccoli",
+        name: "Broccoli (raw)",
+        tags: ["vegan", "vegetarian", "gluten-free"],
+        synonyms: ["broccoli"],
+        portions: [{ label: "100 g", grams: 100 }, { label: "1 cup chopped (91 g)", grams: 91 }],
+        per100g: { kcal: 34, protein: 2.8, carbs: 6.6, fat: 0.4, fiber: 2.6, sugar: 1.7, sodium: 33, sat_fat: 0.0 }
+      },
+      {
+        id: "oats",
+        name: "Oats (dry)",
+        tags: ["vegan", "vegetarian"],
+        synonyms: ["oat", "oatmeal", "porridge"],
+        portions: [{ label: "100 g", grams: 100 }, { label: "1/2 cup dry (40 g)", grams: 40 }],
+        per100g: { kcal: 389, protein: 16.9, carbs: 66.3, fat: 6.9, fiber: 10.6, sugar: 0.9, sodium: 2, sat_fat: 1.2 }
+      },
+      {
+        id: "rice",
+        name: "White rice (cooked)",
+        tags: ["vegan", "vegetarian", "gluten-free"],
+        synonyms: ["rice", "steamed rice"],
+        portions: [{ label: "100 g", grams: 100 }, { label: "1 cup cooked (158 g)", grams: 158 }],
+        per100g: { kcal: 130, protein: 2.4, carbs: 28.2, fat: 0.3, fiber: 0.4, sugar: 0.1, sodium: 1, sat_fat: 0.1 }
+      },
+      {
+        id: "pasta",
+        name: "Pasta (cooked)",
+        tags: ["vegetarian"],
+        synonyms: ["spaghetti", "pasta", "macaroni", "noodles"],
+        portions: [{ label: "100 g", grams: 100 }, { label: "1 cup cooked (140 g)", grams: 140 }],
+        per100g: { kcal: 158, protein: 5.8, carbs: 30.9, fat: 0.9, fiber: 1.8, sugar: 0.6, sodium: 1, sat_fat: 0.2 }
+      },
+      {
+        id: "bread_wholewheat",
+        name: "Bread (whole wheat)",
+        tags: ["vegetarian"],
+        synonyms: ["bread", "whole wheat bread", "toast"],
+        portions: [{ label: "100 g", grams: 100 }, { label: "1 slice (28 g)", grams: 28 }],
+        per100g: { kcal: 247, protein: 13.0, carbs: 41.0, fat: 4.2, fiber: 6.4, sugar: 5.4, sodium: 467, sat_fat: 0.6 }
+      },
+      {
+        id: "egg",
+        name: "Egg (whole)",
+        tags: ["vegetarian", "gluten-free"],
+        synonyms: ["egg", "boiled egg", "scrambled"],
+        portions: [{ label: "100 g", grams: 100 }, { label: "1 large (50 g)", grams: 50 }],
+        per100g: { kcal: 143, protein: 12.6, carbs: 0.7, fat: 9.5, fiber: 0.0, sugar: 0.4, sodium: 142, sat_fat: 3.1 }
+      },
+      {
+        id: "chicken_breast",
+        name: "Chicken breast (cooked)",
+        tags: ["gluten-free"],
+        synonyms: ["chicken", "chicken breast", "roast chicken"],
+        portions: [{ label: "100 g", grams: 100 }, { label: "1 breast (172 g)", grams: 172 }],
+        per100g: { kcal: 165, protein: 31.0, carbs: 0.0, fat: 3.6, fiber: 0.0, sugar: 0.0, sodium: 74, sat_fat: 1.0 }
+      },
+      {
+        id: "salmon",
+        name: "Salmon (cooked)",
+        tags: ["gluten-free"],
+        synonyms: ["salmon"],
+        portions: [{ label: "100 g", grams: 100 }, { label: "1 fillet (154 g)", grams: 154 }],
+        per100g: { kcal: 206, protein: 22.0, carbs: 0.0, fat: 12.0, fiber: 0.0, sugar: 0.0, sodium: 59, sat_fat: 2.7 }
+      },
+      {
+        id: "tofu_firm",
+        name: "Tofu (firm)",
+        tags: ["vegan", "vegetarian", "gluten-free"],
+        synonyms: ["tofu"],
+        portions: [{ label: "100 g", grams: 100 }, { label: "1/2 block (126 g)", grams: 126 }],
+        per100g: { kcal: 144, protein: 17.3, carbs: 3.9, fat: 8.7, fiber: 2.3, sugar: 0.6, sodium: 14, sat_fat: 1.3 }
+      },
+      {
+        id: "greek_yogurt",
+        name: "Greek yogurt (nonfat)",
+        tags: ["vegetarian", "gluten-free"],
+        synonyms: ["yogurt", "greek yogurt"],
+        portions: [{ label: "100 g", grams: 100 }, { label: "1 cup (245 g)", grams: 245 }],
+        per100g: { kcal: 59, protein: 10.3, carbs: 3.6, fat: 0.4, fiber: 0.0, sugar: 3.2, sodium: 36, sat_fat: 0.1 }
+      },
+      {
+        id: "milk_2pct",
+        name: "Milk (2%)",
+        tags: ["vegetarian", "gluten-free"],
+        synonyms: ["milk", "glass of milk"],
+        portions: [{ label: "100 g", grams: 100 }, { label: "1 cup (244 g)", grams: 244 }],
+        per100g: { kcal: 50, protein: 3.4, carbs: 4.8, fat: 2.0, fiber: 0.0, sugar: 5.0, sodium: 44, sat_fat: 1.2 }
+      },
+      {
+        id: "almonds",
+        name: "Almonds",
+        tags: ["vegan", "vegetarian", "gluten-free"],
+        synonyms: ["almond", "almonds"],
+        portions: [{ label: "100 g", grams: 100 }, { label: "1 oz (28 g)", grams: 28 }],
+        per100g: { kcal: 579, protein: 21.2, carbs: 21.6, fat: 49.9, fiber: 12.5, sugar: 4.4, sodium: 1, sat_fat: 3.8 }
+      },
+      {
+        id: "peanut_butter",
+        name: "Peanut butter (salted)",
+        tags: ["vegan", "vegetarian", "gluten-free"],
+        synonyms: ["peanut butter"],
+        portions: [{ label: "100 g", grams: 100 }, { label: "2 tbsp (32 g)", grams: 32 }],
+        per100g: { kcal: 588, protein: 25.1, carbs: 20.0, fat: 50.0, fiber: 6.0, sugar: 9.2, sodium: 340, sat_fat: 10.0 }
+      },
+      {
+        id: "cheddar",
+        name: "Cheddar cheese",
+        tags: ["vegetarian", "gluten-free"],
+        synonyms: ["cheddar", "cheese"],
+        portions: [{ label: "100 g", grams: 100 }, { label: "1 slice (28 g)", grams: 28 }],
+        per100g: { kcal: 403, protein: 24.9, carbs: 1.3, fat: 33.1, fiber: 0.0, sugar: 0.5, sodium: 621, sat_fat: 21.1 }
+      },
+      {
+        id: "pizza",
+        name: "Pizza (cheese)",
+        tags: ["vegetarian"],
+        synonyms: ["pizza", "pizza pie"],
+        portions: [{ label: "100 g", grams: 100 }, { label: "1 slice (107 g)", grams: 107 }],
+        per100g: { kcal: 266, protein: 11.4, carbs: 33.3, fat: 10.1, fiber: 2.3, sugar: 3.6, sodium: 598, sat_fat: 4.5 }
+      },
+      {
+        id: "burger",
+        name: "Cheeseburger",
+        tags: [],
+        synonyms: ["cheeseburger", "hamburger", "burger"],
+        portions: [{ label: "100 g", grams: 100 }, { label: "1 burger (165 g)", grams: 165 }],
+        per100g: { kcal: 295, protein: 16.0, carbs: 24.0, fat: 14.0, fiber: 1.1, sugar: 4.3, sodium: 542, sat_fat: 6.2 }
+      },
+      {
+        id: "hotdog",
+        name: "Hot dog",
+        tags: [],
+        synonyms: ["hotdog", "hot dog", "frankfurter"],
+        portions: [{ label: "100 g", grams: 100 }, { label: "1 hot dog (52 g)", grams: 52 }],
+        per100g: { kcal: 290, protein: 10.0, carbs: 4.0, fat: 26.0, fiber: 0.0, sugar: 1.0, sodium: 900, sat_fat: 9.0 }
+      },
+      {
+        id: "fries",
+        name: "French fries",
+        tags: ["vegan", "vegetarian"],
+        synonyms: ["french fries", "fries", "chips"],
+        portions: [{ label: "100 g", grams: 100 }, { label: "Medium portion (117 g)", grams: 117 }],
+        per100g: { kcal: 312, protein: 3.4, carbs: 41.4, fat: 15.0, fiber: 3.8, sugar: 0.3, sodium: 210, sat_fat: 2.3 }
+      },
+      {
+        id: "salad",
+        name: "Mixed salad (no dressing)",
+        tags: ["vegan", "vegetarian", "gluten-free"],
+        synonyms: ["salad", "garden salad"],
+        portions: [{ label: "100 g", grams: 100 }, { label: "2 cups (100 g)", grams: 100 }],
+        per100g: { kcal: 20, protein: 1.2, carbs: 3.6, fat: 0.2, fiber: 1.8, sugar: 2.0, sodium: 28, sat_fat: 0.0 }
+      },
+      {
+        id: "coffee_black",
+        name: "Coffee (black)",
+        tags: ["vegan", "vegetarian", "gluten-free"],
+        synonyms: ["coffee", "espresso"],
+        portions: [{ label: "100 g", grams: 100 }, { label: "1 cup (240 g)", grams: 240 }],
+        per100g: { kcal: 1, protein: 0.1, carbs: 0.0, fat: 0.0, fiber: 0.0, sugar: 0.0, sodium: 2, sat_fat: 0.0 }
+      }
+    ];
+
+    const FOOD_BY_ID = Object.fromEntries(FOOD_DB.map(f => [f.id, f]));
+
+    // ---------------------------
+    // App state
+    // ---------------------------
+    const STORAGE_KEY = "macrolens_state_v1";
+
+    const defaultState = () => ({
+      goals: { kcal: null, protein: null, carbs: null, fat: null },
+      diaryByDate: {}
+    });
+
+    let state = defaultState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") state = { ...defaultState(), ...parsed };
+      } catch (e) {
+        console.warn("Failed to load state", e);
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    // ---------------------------
+    // Helpers
+    // ---------------------------
+    const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+    function clamp(n, min, max) { return Math.max(min, Math.min(max, n)); }
+
+    function round1(n) { return Math.round((n + Number.EPSILON) * 10) / 10; }
+    function round0(n) { return Math.round(n); }
+
+    function dateKey(d = new Date()) {
+      const pad = (x) => String(x).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    function safeId() {
+      try { return crypto.randomUUID(); } catch { return String(Date.now()) + "_" + Math.random().toString(16).slice(2); }
+    }
+
+    function showToast(msg, tone = "dark") {
+      const t = $("#toast");
+      const inner = $("#toastInner");
+      inner.textContent = msg;
+      inner.className = "rounded-2xl px-4 py-3 text-sm shadow-soft " + (tone === "danger" ? "bg-rose-600 text-white" : tone === "success" ? "bg-emerald-600 text-white" : "bg-slate-900 text-white");
+      t.classList.remove("hidden");
+      clearTimeout(showToast._tm);
+      showToast._tm = setTimeout(() => t.classList.add("hidden"), 2400);
+    }
+
+    function calcPerServing(per100g, grams) {
+      const f = grams / 100;
+      const out = {};
+      for (const k of Object.keys(per100g)) out[k] = per100g[k] * f;
+      return out;
+    }
+
+    function macroCalories(macros) {
+      const p = (macros.protein || 0) * 4;
+      const c = (macros.carbs || 0) * 4;
+      const f = (macros.fat || 0) * 9;
+      return { p, c, f, total: p + c + f };
+    }
+
+    function insightsFor(macros, grams) {
+      const notes = [];
+      const kcal = macros.kcal ?? macroCalories(macros).total;
+      if (kcal >= 450) notes.push("Higher-calorie serving.");
+      if ((macros.protein || 0) >= 20) notes.push("High protein.");
+      if ((macros.fiber || 0) >= 5) notes.push("Good fiber.");
+      if ((macros.sugar || 0) >= 15) notes.push("Higher sugar.");
+      if ((macros.sodium || 0) >= 600) notes.push("High sodium — watch for processed foods.");
+      if ((macros.sat_fat || 0) >= 6) notes.push("Higher saturated fat.");
+      if (grams >= 300) notes.push("Large portion size — double-check grams.");
+      return notes.length ? notes.join(" ") : "Looks balanced for the chosen serving. Adjust serving size as needed.";
+    }
+
+    function getEntriesFor(key) {
+      return state.diaryByDate[key] || [];
+    }
+
+    function setEntriesFor(key, entries) {
+      state.diaryByDate[key] = entries;
+      saveState();
+    }
+
+    function sumTotals(entries) {
+      const totals = { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0, sodium: 0, sat_fat: 0 };
+      for (const e of entries) {
+        for (const k of Object.keys(totals)) totals[k] += (e.macros?.[k] || 0);
+      }
+      return totals;
+    }
+
+    function progressWidth(value, goal) {
+      if (!goal || goal <= 0) return 0;
+      return clamp((value / goal) * 100, 0, 120);
+    }
+
+    // ---------------------------
+    // Food matching from ML labels
+    // ---------------------------
+    function normalizeLabel(s) {
+      return String(s || "").toLowerCase().replace(/[^a-z0-9\s-]/g, " ").replace(/\s+/g, " ").trim();
+    }
+
+    function mapLabelToFoodId(label) {
+      const l = normalizeLabel(label);
+      if (!l) return null;
+      for (const food of FOOD_DB) {
+        for (const syn of food.synonyms || []) {
+          const s = normalizeLabel(syn);
+          if (!s) continue;
+          if (l.includes(s) || s.includes(l)) return food.id;
+        }
+      }
+      return null;
+    }
+
+    function mapPredictionsToFood(preds) {
+      // preds: [{className, probability}]
+      for (const p of preds) {
+        const labels = String(p.className || "").split(",").map(x => x.trim()).filter(Boolean);
+        for (const lbl of labels) {
+          const id = mapLabelToFoodId(lbl);
+          if (id) return { foodId: id, label: lbl, probability: p.probability };
+        }
+      }
+      return null;
+    }
+
+    // ---------------------------
+    // ML (lazy loaded)
+    // ---------------------------
+    let ml = { ready: false, loading: null, model: null };
+
+    function loadScript(src) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = src;
+        s.async = true;
+        s.onload = () => resolve();
+        s.onerror = () => reject(new Error(`Failed to load ${src}`));
+        document.head.appendChild(s);
+      });
+    }
+
+    async function ensureML() {
+      if (ml.ready) return;
+      if (ml.loading) return ml.loading;
+      ml.loading = (async () => {
+        await loadScript("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js");
+        await loadScript("https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js");
+        ml.model = await mobilenet.load({ version: 2, alpha: 1.0 });
+        ml.ready = true;
+      })();
+      return ml.loading;
+    }
+
+    // ---------------------------
+    // UI state (current selection)
+    // ---------------------------
+    let scanSelectedFoodId = null;
+    let scanDetected = null; // {foodId,label,probability}
+    let searchSelectedFoodId = null;
+
+    // ---------------------------
+    // Rendering
+    // ---------------------------
+    function setActiveView(view) {
+      const views = ["scan", "search", "diary"];
+      for (const v of views) {
+        const sec = $(`#view-${v}`);
+        sec.classList.toggle("hidden", v !== view);
+      }
+      $$(".tab-btn").forEach(btn => {
+        const on = btn.dataset.view === view;
+        btn.className = "tab-btn focus-ring rounded-xl px-4 py-2 text-sm font-medium " + (on ? "bg-white shadow-sm" : "text-slate-600 hover:text-slate-800");
+      });
+    }
+
+    function populateFoodSelect(selectEl) {
+      selectEl.innerHTML = "";
+      const opt0 = document.createElement("option");
+      opt0.value = "";
+      opt0.textContent = "Select a food…";
+      selectEl.appendChild(opt0);
+
+      for (const f of FOOD_DB.slice().sort((a, b) => a.name.localeCompare(b.name))) {
+        const o = document.createElement("option");
+        o.value = f.id;
+        o.textContent = f.name;
+        selectEl.appendChild(o);
+      }
+    }
+
+    function renderPortionChips(container, food, onPick) {
+      container.innerHTML = "";
+      const portions = food?.portions || [{ label: "100 g", grams: 100 }];
+      for (const p of portions) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "focus-ring rounded-full border border-slate-200 bg-white px-3 py-1 text-xs hover:bg-slate-50";
+        b.textContent = p.label;
+        b.addEventListener("click", () => onPick(p.grams));
+        container.appendChild(b);
+      }
+    }
+
+    function renderNutrition(prefix, foodId, grams) {
+      const has = !!foodId && FOOD_BY_ID[foodId];
+      const food = has ? FOOD_BY_ID[foodId] : null;
+
+      const setText = (id, txt) => { const el = $(`#${prefix}${id}`); if (el) el.textContent = txt; };
+      if (!food) {
+        setText("FoodName", "No food selected");
+        setText("Calories", "—");
+        setText("Protein", "— g");
+        setText("Carbs", "— g");
+        setText("Fat", "— g");
+        setText("Fiber", "— g");
+        setText("Sugar", "— g");
+        setText("Sodium", "— mg");
+        setText("SatFat", "— g");
+        if (prefix === "scan") {
+          $("#scanInsights").textContent = "Pick a food to see insights.";
+          $("#btnAddFromScan").disabled = true;
+          $("#btnAddFromScan").classList.add("bg-emerald-600/40");
+          $("#btnAddFromScan").classList.remove("bg-emerald-600");
+        }
+        if (prefix === "search") {
+          $("#btnAddFromSearch").disabled = true;
+          $("#btnAddFromSearch").classList.add("bg-emerald-600/40");
+          $("#btnAddFromSearch").classList.remove("bg-emerald-600");
+        }
+        return;
+      }
+
+      const g = Math.max(1, Number(grams || 100));
+      const macros = calcPerServing(food.per100g, g);
+
+      setText("FoodName", food.name);
+      setText("Calories", String(round0(macros.kcal)));
+      setText("Protein", `${round1(macros.protein)} g`);
+      setText("Carbs", `${round1(macros.carbs)} g`);
+      setText("Fat", `${round1(macros.fat)} g`);
+      setText("Fiber", `${round1(macros.fiber)} g`);
+      setText("Sugar", `${round1(macros.sugar)} g`);
+      setText("Sodium", `${round0(macros.sodium)} mg`);
+      setText("SatFat", `${round1(macros.sat_fat)} g`);
+
+      if (prefix === "scan") {
+        // Progress bars for macro calorie distribution
+        const cal = macroCalories(macros);
+        const total = cal.total || 1;
+        $("#barProtein").style.width = `${clamp((cal.p / total) * 100, 0, 100)}%`;
+        $("#barCarbs").style.width = `${clamp((cal.c / total) * 100, 0, 100)}%`;
+        $("#barFat").style.width = `${clamp((cal.f / total) * 100, 0, 100)}%`;
+
+        $("#scanInsights").textContent = insightsFor(macros, g);
+
+        $("#btnAddFromScan").disabled = false;
+        $("#btnAddFromScan").classList.remove("bg-emerald-600/40");
+        $("#btnAddFromScan").classList.add("bg-emerald-600");
+      }
+
+      if (prefix === "search") {
+        $("#btnAddFromSearch").disabled = false;
+        $("#btnAddFromSearch").classList.remove("bg-emerald-600/40");
+        $("#btnAddFromSearch").classList.add("bg-emerald-600");
+      }
+    }
+
+    function renderQuickAdd() {
+      const grid = $("#quickAddGrid");
+      grid.innerHTML = "";
+      const picks = ["banana", "apple", "egg", "chicken_breast", "rice", "oats", "salmon", "salad", "pizza", "fries"].filter(id => FOOD_BY_ID[id]);
+      for (const id of picks) {
+        const f = FOOD_BY_ID[id];
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "focus-ring rounded-xl border border-slate-200 bg-white px-3 py-2 text-left hover:bg-slate-50";
+        b.innerHTML = `<div class="text-xs text-slate-500">Quick add</div><div class="text-sm font-medium">${f.name}</div>`;
+        b.addEventListener("click", () => {
+          // Send user to Search view with selected food
+          setActiveView("search");
+          selectSearchFood(id);
+          showToast("Selected in Search (adjust grams and add)");
+        });
+        grid.appendChild(b);
+      }
+    }
+
+    function renderTodaySnapshot() {
+      const key = dateKey(new Date());
+      const totals = sumTotals(getEntriesFor(key));
+
+      $("#todayKcal").textContent = round0(totals.kcal);
+      $("#todayProtein").textContent = `${round1(totals.protein)} g`;
+      $("#todayCarbs").textContent = `${round1(totals.carbs)} g`;
+      $("#todayFat").textContent = `${round1(totals.fat)} g`;
+
+      const g = state.goals;
+      $("#todayKcalGoal").textContent = g.kcal ? `Goal: ${g.kcal} kcal` : "Goal: —";
+      $("#todayProteinGoal").textContent = g.protein ? `Goal: ${g.protein} g` : "Goal: —";
+      $("#todayCarbsGoal").textContent = g.carbs ? `Goal: ${g.carbs} g` : "Goal: —";
+      $("#todayFatGoal").textContent = g.fat ? `Goal: ${g.fat} g` : "Goal: —";
+
+      $("#progKcal").style.width = `${progressWidth(totals.kcal, g.kcal)}%`;
+      $("#progProtein").style.width = `${progressWidth(totals.protein, g.protein)}%`;
+      $("#progCarbs").style.width = `${progressWidth(totals.carbs, g.carbs)}%`;
+      $("#progFat").style.width = `${progressWidth(totals.fat, g.fat)}%`;
+    }
+
+    function renderDiary() {
+      const key = $("#diaryDate").value || dateKey(new Date());
+      const entries = getEntriesFor(key);
+      const totals = sumTotals(entries);
+
+      $("#entriesMeta").textContent = `${entries.length} item${entries.length === 1 ? "" : "s"}`;
+
+      $("#diaryKcal").textContent = round0(totals.kcal);
+      $("#diaryProtein").textContent = `${round1(totals.protein)} g`;
+      $("#diaryCarbs").textContent = `${round1(totals.carbs)} g`;
+      $("#diaryFat").textContent = `${round1(totals.fat)} g`;
+      $("#diaryFiber").textContent = `${round1(totals.fiber)} g`;
+      $("#diarySugar").textContent = `${round1(totals.sugar)} g`;
+      $("#diarySodium").textContent = `${round0(totals.sodium)} mg`;
+      $("#diarySatFat").textContent = `${round1(totals.sat_fat)} g`;
+
+      const g = state.goals;
+      $("#diaryGoalKcal").textContent = g.kcal ? `Goal: ${g.kcal} kcal` : "Goal: —";
+      $("#diaryGoalProtein").textContent = g.protein ? `Goal: ${g.protein} g` : "Goal: —";
+      $("#diaryGoalCarbs").textContent = g.carbs ? `Goal: ${g.carbs} g` : "Goal: —";
+      $("#diaryGoalFat").textContent = g.fat ? `Goal: ${g.fat} g` : "Goal: —";
+
+      $("#diaryProgKcal").style.width = `${progressWidth(totals.kcal, g.kcal)}%`;
+      $("#diaryProgProtein").style.width = `${progressWidth(totals.protein, g.protein)}%`;
+      $("#diaryProgCarbs").style.width = `${progressWidth(totals.carbs, g.carbs)}%`;
+      $("#diaryProgFat").style.width = `${progressWidth(totals.fat, g.fat)}%`;
+
+      const tbody = $("#entriesTbody");
+      tbody.innerHTML = "";
+
+      for (const e of entries) {
+        const tr = document.createElement("tr");
+        tr.className = "border-t border-slate-100";
+        const foodName = e.foodName || (FOOD_BY_ID[e.foodId]?.name ?? "Unknown");
+        const note = e.note ? ` <span class="text-xs text-slate-500">• ${escapeHtml(e.note)}</span>` : "";
+        tr.innerHTML = `
+          <td class="py-3 pr-3">
+            <div class="font-medium">${escapeHtml(foodName)}</div>
+            <div class="text-xs text-slate-500">${escapeHtml(e.source || "manual")}${e.confidence != null ? ` • ${(e.confidence*100).toFixed(0)}%` : ""}${note}</div>
+          </td>
+          <td class="py-3 pr-3 mono text-slate-700">${round0(e.grams)} g</td>
+          <td class="py-3 pr-3 mono">${round0(e.macros.kcal)}</td>
+          <td class="py-3 pr-3 mono">${round1(e.macros.protein)}</td>
+          <td class="py-3 pr-3 mono">${round1(e.macros.carbs)}</td>
+          <td class="py-3 pr-3 mono">${round1(e.macros.fat)}</td>
+          <td class="py-3 pr-0 text-right">
+            <button data-del="${e.id}" class="focus-ring rounded-xl px-3 py-2 text-xs font-medium bg-rose-50 text-rose-700 hover:bg-rose-100">Delete</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      }
+
+      // bind delete
+      $$('button[data-del]').forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.del;
+          const next = getEntriesFor(key).filter(x => x.id !== id);
+          setEntriesFor(key, next);
+          renderDiary();
+          renderTodaySnapshot();
+          showToast("Entry deleted", "success");
+        });
+      });
+    }
+
+    function escapeHtml(str) {
+      const s = String(str ?? "");
+      return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
+    }
+
+    function renderSearchResults(query) {
+      const q = normalizeLabel(query);
+      const list = $("#searchResults");
+      list.innerHTML = "";
+
+      const items = FOOD_DB
+        .map(f => ({ f, score: scoreFood(f, q) }))
+        .filter(x => x.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 30);
+
+      if (!q) {
+        // show popular list
+        const popular = ["banana", "apple", "egg", "chicken_breast", "rice", "oats", "greek_yogurt", "pizza", "fries", "salad"]
+          .map(id => FOOD_BY_ID[id])
+          .filter(Boolean);
+        for (const f of popular) list.appendChild(resultRow(f, "Popular"));
+        return;
+      }
+
+      if (!items.length) {
+        const li = document.createElement("li");
+        li.className = "text-sm text-slate-500 py-2";
+        li.textContent = "No matches. Try a different word.";
+        list.appendChild(li);
+        return;
+      }
+
+      for (const x of items) {
+        list.appendChild(resultRow(x.f, "Match"));
+      }
+    }
+
+    function scoreFood(food, q) {
+      if (!q) return 0;
+      const name = normalizeLabel(food.name);
+      if (name.includes(q)) return 100;
+      for (const s of food.synonyms || []) {
+        const syn = normalizeLabel(s);
+        if (syn.includes(q) || q.includes(syn)) return 70;
+      }
+      // token overlap
+      const qt = new Set(q.split(" ").filter(Boolean));
+      const nt = new Set(name.split(" ").filter(Boolean));
+      let hit = 0;
+      qt.forEach(t => { if (nt.has(t)) hit++; });
+      return hit ? 20 + hit * 10 : 0;
+    }
+
+    function resultRow(food, badge) {
+      const li = document.createElement("li");
+      li.className = "py-2";
+      const tags = (food.tags || []).slice(0, 3).map(t => `<span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-600">${escapeHtml(t)}</span>`).join(" ");
+      li.innerHTML = `
+        <button class="focus-ring w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-left hover:bg-slate-50">
+          <div class="flex items-center justify-between gap-2">
+            <div class="font-medium">${escapeHtml(food.name)}</div>
+            <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] text-indigo-700">${badge}</span>
+          </div>
+          <div class="mt-1 flex flex-wrap gap-1">${tags}</div>
+        </button>
+      `;
+      li.querySelector("button").addEventListener("click", () => selectSearchFood(food.id));
+      return li;
+    }
+
+    // ---------------------------
+    // Selection handlers
+    // ---------------------------
+    function selectScanFood(foodId, opts = {}) {
+      scanSelectedFoodId = foodId;
+      const food = FOOD_BY_ID[foodId];
+      if (!food) {
+        renderNutrition("scan", null, 100);
+        $("#scanFoodName").textContent = "No food selected";
+        return;
+      }
+
+      $("#scanFoodName").textContent = food.name;
+
+      // Default serving
+      const gramsInput = $("#scanGrams");
+      if (opts.setDefaultGrams) {
+        const def = (food.portions?.[0]?.grams) ?? 100;
+        gramsInput.value = String(def);
+      }
+
+      renderPortionChips($("#scanPortions"), food, (g) => {
+        gramsInput.value = String(g);
+        renderNutrition("scan", scanSelectedFoodId, gramsInput.value);
+      });
+
+      renderNutrition("scan", scanSelectedFoodId, gramsInput.value);
+    }
+
+    function selectSearchFood(foodId) {
+      searchSelectedFoodId = foodId;
+      const food = FOOD_BY_ID[foodId];
+      $("#searchFoodName").textContent = food ? food.name : "None selected";
+
+      const gramsInput = $("#searchGrams");
+      const def = (food?.portions?.[0]?.grams) ?? 100;
+      gramsInput.value = String(def);
+
+      renderPortionChips($("#searchPortions"), food, (g) => {
+        gramsInput.value = String(g);
+        renderNutrition("search", searchSelectedFoodId, gramsInput.value);
+      });
+
+      renderNutrition("search", searchSelectedFoodId, gramsInput.value);
+    }
+
+    // ---------------------------
+    // Scan flow
+    // ---------------------------
+    function setScanStatus(msg) {
+      $("#scanStatus").textContent = msg;
+    }
+
+    function setAnalyzeEnabled(on) {
+      const btn = $("#btnAnalyze");
+      btn.disabled = !on;
+      btn.classList.toggle("bg-indigo-600/40", !on);
+      btn.classList.toggle("bg-indigo-600", on);
+    }
+
+    function resetScanUI() {
+      scanSelectedFoodId = null;
+      scanDetected = null;
+      $("#scanConfidence").textContent = "";
+      $("#predictionsWrap").classList.add("hidden");
+      $("#predictionsList").innerHTML = "";
+      $("#manualPicker").classList.add("hidden");
+      $("#scanFoodSelect").value = "";
+      renderNutrition("scan", null, 100);
+      setScanStatus("Waiting for a photo…");
+    }
+
+    async function analyzePhoto() {
+      const img = $("#previewImg");
+      if (img.classList.contains("hidden")) {
+        showToast("Pick a photo first", "danger");
+        return;
+      }
+
+      $("#analyzeSpinner").classList.remove("hidden");
+      $("#btnAnalyze").disabled = true;
+      setScanStatus("Loading on-device model…");
+
+      try {
+        await ensureML();
+        setScanStatus("Analyzing image…");
+
+        // Some browsers need the image to be fully decoded
+        if (img.decode) { try { await img.decode(); } catch {} }
+
+        const preds = await ml.model.classify(img, 5);
+        renderPredictions(preds);
+
+        const mapped = mapPredictionsToFood(preds);
+        if (mapped) {
+          scanDetected = mapped;
+          $("#scanConfidence").textContent = `Guess: ${mapped.label} (${(mapped.probability * 100).toFixed(0)}%)`;
+          setScanStatus("Food matched from photo. Adjust grams if needed.");
+          selectScanFood(mapped.foodId, { setDefaultGrams: true });
+          showToast("Food detected — review & add", "success");
+        } else {
+          scanDetected = null;
+          $("#scanConfidence").textContent = "No database match";
+          setScanStatus("We couldn’t map this photo to a known food. Use Manual select.");
+          $("#manualPicker").classList.remove("hidden");
+          showToast("Couldn’t identify — pick manually", "danger");
+        }
+      } catch (e) {
+        console.error(e);
+        setScanStatus("Error loading or running detection. Try again.");
+        showToast("Detection error (check connection)", "danger");
+      } finally {
+        $("#analyzeSpinner").classList.add("hidden");
+        setAnalyzeEnabled(true);
+      }
+    }
+
+    function renderPredictions(preds) {
+      const wrap = $("#predictionsWrap");
+      const list = $("#predictionsList");
+      list.innerHTML = "";
+      wrap.classList.remove("hidden");
+
+      for (const p of preds) {
+        const li = document.createElement("li");
+        const pct = (p.probability * 100).toFixed(0);
+        const mappedId = mapLabelToFoodId(String(p.className || "").split(",")[0]);
+        const mappedName = mappedId ? FOOD_BY_ID[mappedId]?.name : null;
+        li.className = "rounded-xl border border-slate-200 bg-white p-3";
+        li.innerHTML = `
+          <div class="flex items-center justify-between">
+            <div class="text-sm font-medium">${escapeHtml(p.className)}</div>
+            <div class="text-xs text-slate-500 mono">${pct}%</div>
+          </div>
+          <div class="mt-1 text-xs text-slate-600">${mappedName ? `Maps to: <span class="font-medium">${escapeHtml(mappedName)}</span>` : "No match in built-in list"}</div>
+        `;
+        list.appendChild(li);
+      }
+    }
+
+    // ---------------------------
+    // Add entry
+    // ---------------------------
+    function addEntry({ foodId, grams, source, note, confidence }) {
+      const food = FOOD_BY_ID[foodId];
+      if (!food) return;
+      const g = Math.max(1, Number(grams || 100));
+      const macros = calcPerServing(food.per100g, g);
+      const key = $("#diaryDate").value || dateKey(new Date());
+      const next = getEntriesFor(key).slice();
+
+      next.push({
+        id: safeId(),
+        ts: Date.now(),
+        date: key,
+        foodId,
+        foodName: food.name,
+        grams: g,
+        macros: {
+          kcal: macros.kcal,
+          protein: macros.protein,
+          carbs: macros.carbs,
+          fat: macros.fat,
+          fiber: macros.fiber,
+          sugar: macros.sugar,
+          sodium: macros.sodium,
+          sat_fat: macros.sat_fat
+        },
+        source,
+        note: note || "",
+        confidence: typeof confidence === "number" ? confidence : null
+      });
+
+      setEntriesFor(key, next);
+      renderDiary();
+      renderTodaySnapshot();
+    }
+
+    // ---------------------------
+    // CSV export
+    // ---------------------------
+    function exportCSV() {
+      // Export for currently selected diary date
+      const key = $("#diaryDate").value || dateKey(new Date());
+      const entries = getEntriesFor(key);
+      if (!entries.length) {
+        showToast("No entries to export", "danger");
+        return;
+      }
+
+      const headers = ["date", "time", "food", "grams", "kcal", "protein_g", "carbs_g", "fat_g", "fiber_g", "sugar_g", "sodium_mg", "sat_fat_g", "source", "confidence", "note"]; 
+      const lines = [headers.join(",")];
+
+      for (const e of entries) {
+        const d = new Date(e.ts || Date.now());
+        const time = `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+        const row = [
+          e.date,
+          time,
+          csvCell(e.foodName),
+          round0(e.grams),
+          round0(e.macros.kcal),
+          round1(e.macros.protein),
+          round1(e.macros.carbs),
+          round1(e.macros.fat),
+          round1(e.macros.fiber),
+          round1(e.macros.sugar),
+          round0(e.macros.sodium),
+          round1(e.macros.sat_fat),
+          csvCell(e.source || ""),
+          e.confidence == null ? "" : (e.confidence * 100).toFixed(0),
+          csvCell(e.note || "")
+        ];
+        lines.push(row.join(","));
+      }
+
+      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `macrolens_${key}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast("CSV downloaded", "success");
+    }
+
+    function csvCell(s) {
+      // RFC4180-ish
+      const v = String(s ?? "");
+      const needs = /[\n\r,"]/.test(v);
+      const esc = v.replaceAll('"', '""');
+      return needs ? `"${esc}"` : esc;
+    }
+
+    // ---------------------------
+    // Goals
+    // ---------------------------
+    function openGoals() {
+      const d = $("#goalsDialog");
+      $("#goalKcal").value = state.goals.kcal ?? "";
+      $("#goalProtein").value = state.goals.protein ?? "";
+      $("#goalCarbs").value = state.goals.carbs ?? "";
+      $("#goalFat").value = state.goals.fat ?? "";
+      d.showModal();
+    }
+
+    function saveGoals() {
+      const read = (id) => {
+        const v = $(id).value;
+        if (v === "" || v == null) return null;
+        const n = Number(v);
+        return Number.isFinite(n) && n >= 0 ? n : null;
+      };
+
+      state.goals = {
+        kcal: read("#goalKcal"),
+        protein: read("#goalProtein"),
+        carbs: read("#goalCarbs"),
+        fat: read("#goalFat")
+      };
+      saveState();
+      renderTodaySnapshot();
+      renderDiary();
+      showToast("Goals saved", "success");
+    }
+
+    function resetGoals() {
+      state.goals = { kcal: null, protein: null, carbs: null, fat: null };
+      saveState();
+      renderTodaySnapshot();
+      renderDiary();
+      showToast("Goals reset", "success");
+    }
+
+    // ---------------------------
+    // Init
+    // ---------------------------
+    function init() {
+      loadState();
+
+      // Default diary date = today
+      $("#diaryDate").value = dateKey(new Date());
+
+      // Tabs
+      $$(".tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          setActiveView(btn.dataset.view);
+          if (btn.dataset.view === "diary") renderDiary();
+        });
+      });
+
+      // Scan UI
+      $("#btnPickImage").addEventListener("click", () => $("#fileInput").click());
+      $("#btnClearImage").addEventListener("click", () => {
+        const img = $("#previewImg");
+        img.src = "";
+        img.classList.add("hidden");
+        $("#previewPlaceholder").classList.remove("hidden");
+        $("#fileInput").value = "";
+        $("#imgMeta").textContent = "No image loaded";
+        setAnalyzeEnabled(false);
+        resetScanUI();
+        showToast("Cleared");
+      });
+
+      $("#fileInput").addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const img = $("#previewImg");
+        const url = URL.createObjectURL(file);
+        img.src = url;
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          img.classList.remove("hidden");
+          $("#previewPlaceholder").classList.add("hidden");
+          $("#imgMeta").textContent = `${file.name || "photo"} • ${Math.round(file.size / 1024)} KB`;
+          setAnalyzeEnabled(true);
+          resetScanUI();
+          setScanStatus("Ready to analyze.");
+        };
+        img.onerror = () => {
+          showToast("Couldn’t load image", "danger");
+        };
+      });
+
+      $("#btnAnalyze").addEventListener("click", analyzePhoto);
+      $("#btnUseManual").addEventListener("click", () => {
+        $("#manualPicker").classList.toggle("hidden");
+      });
+
+      populateFoodSelect($("#scanFoodSelect"));
+      $("#btnApplyScanFood").addEventListener("click", () => {
+        const id = $("#scanFoodSelect").value;
+        if (!id) { showToast("Pick a food first", "danger"); return; }
+        $("#scanConfidence").textContent = "Manual selection";
+        setScanStatus("Food selected manually.");
+        selectScanFood(id, { setDefaultGrams: true });
+      });
+
+      $("#scanGrams").addEventListener("input", () => {
+        if (!scanSelectedFoodId) return;
+        renderNutrition("scan", scanSelectedFoodId, $("#scanGrams").value);
+      });
+
+      $("#btnAddFromScan").addEventListener("click", () => {
+        if (!scanSelectedFoodId) return;
+        addEntry({
+          foodId: scanSelectedFoodId,
+          grams: $("#scanGrams").value,
+          source: scanDetected ? "scan" : "manual",
+          note: $("#scanNote").value.trim(),
+          confidence: scanDetected?.probability
+        });
+        $("#scanNote").value = "";
+        showToast("Added to diary", "success");
+      });
+
+      // Search UI
+      $("#searchInput").addEventListener("input", (e) => renderSearchResults(e.target.value));
+      $("#searchGrams").addEventListener("input", () => {
+        if (!searchSelectedFoodId) return;
+        renderNutrition("search", searchSelectedFoodId, $("#searchGrams").value);
+      });
+
+      $("#btnAddFromSearch").addEventListener("click", () => {
+        if (!searchSelectedFoodId) return;
+        addEntry({
+          foodId: searchSelectedFoodId,
+          grams: $("#searchGrams").value,
+          source: "search",
+          note: $("#searchNote").value.trim(),
+          confidence: null
+        });
+        $("#searchNote").value = "";
+        showToast("Added to diary", "success");
+      });
+
+      renderSearchResults("");
+
+      // Diary
+      $("#diaryDate").addEventListener("change", () => renderDiary());
+
+      // Header actions
+      $("#btnOpenGoals").addEventListener("click", openGoals);
+      $("#btnSaveGoals").addEventListener("click", (e) => { e.preventDefault(); saveGoals(); $("#goalsDialog").close(); });
+      $("#btnResetGoals").addEventListener("click", (e) => { e.preventDefault(); resetGoals(); });
+
+      $("#btnExport").addEventListener("click", exportCSV);
+      $("#btnClearAll").addEventListener("click", () => {
+        const ok = confirm("Clear all stored diary data and goals on this device?");
+        if (!ok) return;
+        state = defaultState();
+        saveState();
+        renderTodaySnapshot();
+        renderDiary();
+        resetScanUI();
+        searchSelectedFoodId = null;
+        renderNutrition("search", null, 100);
+        $("#searchFoodName").textContent = "None selected";
+        showToast("Cleared all data", "success");
+      });
+
+      // initial renders
+      renderQuickAdd();
+      renderTodaySnapshot();
+      renderDiary();
+      resetScanUI();
+      renderNutrition("search", null, 100);
+
+      // Default view
+      setActiveView("scan");
+
+      // Small UX: open diary date matches today
+      $("#diaryDate").value = dateKey(new Date());
+    }
+
+    init();
+  </script>
+</body>
+</html>
